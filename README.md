@@ -27,7 +27,7 @@ with **no** bike lane is checked in this order:
 | otherwise | `class_4_weight` (8) |
 
 The exported `multipliers` are `[class I, class II, class III, class IV, ped]`. Pedestrian-only paths are their own map
-class (`Pedestrian-Only Path`, light green `#a6d96a`). Impassable segments are still drawn as Mixed Traffic, but the map
+class (`Ped-Only`, light green `#a6d96a`). Impassable segments are still drawn as Mixed Traffic, but the map
 page never snaps a pin onto them.
 
 ## What lives where

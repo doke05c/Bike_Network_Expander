@@ -280,7 +280,7 @@ def label_subclass(fac_str):
         '9': 'Combo II + I',
         '10': 'Combo III + I',
         '11': 'Combo III + II',
-        'ped': 'Pedestrian-Only Path',
+        'ped': 'Ped-Only',
         'none': 'Mixed Traffic'
     }
     return subclass_names.get(code, f'Other ({code})')
@@ -299,7 +299,7 @@ subclass_palette = {
     'Class II (Ped Bridge)': [0, 238, 95],      # light green
     'Combo II + III': [111, 238, 161],          # sickly pale green
     'Combo III + II': [111, 238, 161],          # sickly pale green
-    'Pedestrian-Only Path': [166, 217, 106],    # light yellow-green (ped-only paths with no bike lane)
+    'Ped-Only': [166, 217, 106],    # light yellow-green (ped-only paths with no bike lane)
     'Class III (Sharrow)': [217, 95, 2],        # orange
     'Mixed Traffic': [150, 150, 150],           # gray
 }
@@ -322,7 +322,7 @@ width_map = {
     'Class II (Ped Bridge)': class_1_thickness * 0.43,
     'Combo II + III': class_1_thickness * 0.33,
     'Combo III + II': class_1_thickness * 0.33,
-    'Pedestrian-Only Path': class_1_thickness * 0.38,   #weight 2.5 sits between class II (2) and combo II + III (3.5)
+    'Ped-Only': class_1_thickness * 0.38,   #weight 2.5 sits between class II (2) and combo II + III (3.5)
     'Class III (Sharrow)': class_1_thickness * 0.26,
     'Mixed Traffic': class_1_thickness * 0.15
 }
@@ -398,7 +398,7 @@ legend_items = [
     ("#2d8421", "Combo I + III (Bike Boulevard)"),
     ("#2ca25f", "Combo I + II (Protected w/ Painted Sections)"),
     ("#00ee5f", "Class II (Painted / Ped Bridge)"),
-    ("#a6d96a", "Pedestrian-Only Path (no bike lane, shared with walkers)"),
+    ("#a6d96a", "Ped-Only (no bike lane, shared with walkers)"),
     ("#6feea1", "Combo II + III (Painted w/ Sharrow Sections)"),
     ("#d95f02", "Class III (Sharrow)"),
     ("#969696", "Mixed Traffic (Class IV)"),
