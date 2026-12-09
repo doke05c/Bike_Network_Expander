@@ -392,16 +392,17 @@ def nan_to_none(series):
     #null = can't travel that way: no edge that direction (NaN) or an impassable one (infinite weight)
     return [None if pd.isna(x) or not math.isfinite(x) else round(float(x), 1) for x in series]
 
-#define legend items
+#define legend items: (color, label, weight multiplier shown on the map legend). multipliers come from the same values the
+#routing uses above, so the legend can't drift from the real weights
 legend_items = [
-    ("#006d2c", "Class I (Protected)"),
-    ("#2d8421", "Combo I + III (Bike Boulevard)"),
-    ("#2ca25f", "Combo I + II (Protected w/ Painted Sections)"),
-    ("#00ee5f", "Class II (Painted / Ped Bridge)"),
-    ("#a6d96a", "Ped-Only (no bike lane, shared with walkers)"),
-    ("#6feea1", "Combo II + III (Painted w/ Sharrow Sections)"),
-    ("#d95f02", "Class III (Sharrow)"),
-    ("#969696", "Mixed Traffic (Class IV)"),
+    ("#006d2c", "Class I (Protected)", lane_class_multipliers[' 1']),
+    ("#2d8421", "Combo I + III (Bike Boulevard)", lane_class_multipliers[' 8']),
+    ("#2ca25f", "Combo I + II (Protected w/ Painted Sections)", lane_class_multipliers[' 5']),
+    ("#00ee5f", "Class II (Painted / Ped Bridge)", lane_class_multipliers[' 2']),
+    ("#a6d96a", "Ped-Only (no bike lane, shared with walkers)", ped_weight),
+    ("#6feea1", "Combo II + III (Painted w/ Sharrow Sections)", lane_class_multipliers[' 6']),
+    ("#d95f02", "Class III (Sharrow)", lane_class_multipliers[' 3']),
+    ("#969696", "Mixed Traffic (Class IV)", class_4_weight),
 ]
 
 export = {
@@ -417,7 +418,7 @@ export = {
     'name': [int(x) for x in name_codes],
     'sub': [int(x) for x in sub_codes],
     'coords': [[v for pt in p for v in pt] for p in summary_edges['path']],  #flat [lon,lat,lon,lat,...]
-    'legend': [[hex_col, label] for hex_col, label in legend_items],  #legend rows on the map page, in order
+    'legend': [[hex_col, label, float(mult)] for hex_col, label, mult in legend_items],  #legend rows on the map page, in order: [color, label, multiplier]
 }
 
 #write the map data (packed network + vector tiles) into the UrbanBlogs checkout. the page itself
