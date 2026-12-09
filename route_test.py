@@ -35,7 +35,7 @@ from web_export import export_web #writes the map data (network + vector tiles) 
 parser = argparse.ArgumentParser(description="Build the weighted NYC bike network and write the Bikeable Radius map data into an UrbanBlogs checkout.")
 parser.add_argument("--urbanblogs", required=True, metavar="DIR",
                     help="path to your UrbanBlogs checkout (differs per machine). the map data is written to DIR/src/bike_network/")
-parser.add_argument("--gpkg", default="NYC_Bike_Lanes_in_Full_LION_Network_edited_for_URBP7873D_Nov_23_2026.gpkg",
+parser.add_argument("--gpkg", default="NYC_Bike_Lanes_in_Full_LION_Network_edited_for_URBP7873D_Dec_9_2026_2.0.gpkg",
                     help="LION GeoPackage to build the network from (default: %(default)s)")
 args = parser.parse_args()
 
