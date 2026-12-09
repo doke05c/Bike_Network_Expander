@@ -60,7 +60,7 @@ gdf = gdf[gdf.geometry.type.isin(['LineString', 'MultiLineString'])].explode(ind
 #restrict columns to only necessary 
 keep_cols = [
     'Street', 'SegmentID', 'NodeIDFrom', 'NodeIDTo',
-    'TrafDir', 'BikeLane', 'BIKE_TRAFDIR',
+    'TrafDir', 'BikeLane', 'BIKE_TRAFDIR', 'NonPed',
     'POSTED_SPEED', 'Number_Travel_Lanes', 'StreetWidth_Min',
     'RW_TYPE', 'SegmentTyp', 'LBoro',
     'geometry'
@@ -74,6 +74,10 @@ class_3_weight = 5.0 #class III bike lanes (sharrows) will be considered '5x har
 class_4_weight = 8.0 #class IV is just a label used for internal consistency here.
                         #in this context, it refers to streets with NO signage of bike use at all. they will be considered
                         #'8x harder' to move thru compared to class I
+ped_weight = 2.5 #pedestrian-only paths (TrafDir 'P') with NO bike lane marked. considered '2.5x harder' to move thru
+                    #compared to class I. (ped paths that DO carry a bike lane keep their bike lane class weight)
+impassable_weight = math.inf #vehicle-only segments (NonPed 'V', e.g. highways) with NO bike lane marked: can't be biked at all.
+                                #exported as null (can't travel that way) to the map
 
 
 #see documentation on how bike lane sub-classes convert to weight multipliers
@@ -97,7 +101,25 @@ gdf['length_ft'] = gdf.geometry.length
 #bike and road weights are separate
 gdf['bike_mult'] = gdf['BikeLane'].map(lane_class_multipliers).fillna(class_4_weight)
 gdf['bike_weight'] = gdf['length_ft'] * gdf['bike_mult']
-gdf['road_weight'] = gdf['length_ft'] * class_4_weight
+
+#road (non bike lane) multiplier. segments WITH a bike lane keep the default street weight for any direction the lane
+#doesn't cover. segments with NO bike lane (BikeLane is blank) are checked, in this order:
+#   NonPed 'V' (vehicle only)    -> impassable (infinite weight)
+#   TrafDir 'P' (pedestrian only) -> ped_weight
+#   anything else                -> default street weight (class IV)
+no_bike_lane = gdf['BikeLane'].fillna('').astype(str).str.strip() == ''
+non_ped = gdf['NonPed'].fillna('').astype(str).str.strip().str.upper()
+traf_dir = gdf['TrafDir'].fillna('').astype(str).str.strip().str.upper()
+gdf['road_mode'] = 'mixed_traffic'
+gdf.loc[no_bike_lane & (traf_dir == 'P'), 'road_mode'] = 'ped_path'
+gdf.loc[no_bike_lane & (non_ped == 'V'), 'road_mode'] = 'impassable'   #set last so it wins over 'P'
+road_mode_multipliers = {'mixed_traffic': class_4_weight, 'ped_path': ped_weight, 'impassable': impassable_weight}
+gdf['road_mult'] = gdf['road_mode'].map(road_mode_multipliers)
+#ped-only paths get their own map class ('ped'); everything else off the bike network stays 'none' (Mixed Traffic)
+gdf['road_facility'] = gdf['road_mode'].map({'ped_path': 'ped'}).fillna('none')
+gdf['road_weight'] = gdf['length_ft'] * gdf['road_mult']
+gdf.loc[gdf['road_mode'] == 'impassable', 'road_weight'] = impassable_weight   #(0 ft * inf would be NaN, not inf)
+print("Road modes (segments):", gdf['road_mode'].value_counts().to_dict())
 
 #make graph with NetworkX
 G = nx.DiGraph()
@@ -120,13 +142,13 @@ for idx, row in gdf.iterrows():
     if bike_dir in ('FT', 'TW'):
         G.add_edge(u, v, reversed=False, streetname=row.get('Street'), weight=row['bike_weight'], facility=row.get('BikeLane'), mode='bike_network', **base_attrs)
     elif road_dir in ('W', 'T', 'P'):
-        G.add_edge(u, v, reversed=False, streetname=row.get('Street'), weight=row['road_weight'], facility='none', mode='mixed_traffic', **base_attrs)
+        G.add_edge(u, v, reversed=False, streetname=row.get('Street'), weight=row['road_weight'], facility=row['road_facility'], mode=row['road_mode'], **base_attrs)
 
     #direction 2: reverse (to -> from segments) 
     if bike_dir in ('TF', 'TW'):
         G.add_edge(v, u, reversed=True, streetname=row.get('Street'), weight=row['bike_weight'], facility=row.get('BikeLane'), mode='bike_network', **base_attrs)
     elif road_dir in ('A', 'T', 'P'):
-        G.add_edge(v, u, reversed=True, streetname=row.get('Street'), weight=row['road_weight'], facility='none', mode='mixed_traffic', **base_attrs)
+        G.add_edge(v, u, reversed=True, streetname=row.get('Street'), weight=row['road_weight'], facility=row['road_facility'], mode=row['road_mode'], **base_attrs)
 
 #apprx 183k linestrings
 print(gdf.geom_type.value_counts())
@@ -154,6 +176,18 @@ print("--------MIXED TRAFFIC EDGES--------")
 
 mixed_traffic_edges = [(u, v, d) for u, v, d in G.edges(data=True) if d['mode'] == 'mixed_traffic'][:5]
 for u, v, d in mixed_traffic_edges:
+    print(f"{u} -> {v} | name: {repr(d['streetname'])} | facility: {repr(d['facility'])} | length: {d['length']:.1f} | weight: {d['weight']:.1f}")
+
+print("--------PED PATH EDGES (no bike lane)--------")
+
+ped_path_edges = [(u, v, d) for u, v, d in G.edges(data=True) if d['mode'] == 'ped_path'][:5]
+for u, v, d in ped_path_edges:
+    print(f"{u} -> {v} | name: {repr(d['streetname'])} | facility: {repr(d['facility'])} | length: {d['length']:.1f} | weight: {d['weight']:.1f}")
+
+print("--------IMPASSABLE EDGES (vehicle only, no bike lane)--------")
+
+impassable_edges = [(u, v, d) for u, v, d in G.edges(data=True) if d['mode'] == 'impassable'][:5]
+for u, v, d in impassable_edges:
     print(f"{u} -> {v} | name: {repr(d['streetname'])} | facility: {repr(d['facility'])} | length: {d['length']:.1f} | weight: {d['weight']:.1f}")
 
 print("--------PROTECTED BIKE EDGES--------")
@@ -246,6 +280,7 @@ def label_subclass(fac_str):
         '9': 'Combo II + I',
         '10': 'Combo III + I',
         '11': 'Combo III + II',
+        'ped': 'Pedestrian-Only Path',
         'none': 'Mixed Traffic'
     }
     return subclass_names.get(code, f'Other ({code})')
@@ -264,6 +299,7 @@ subclass_palette = {
     'Class II (Ped Bridge)': [0, 238, 95],      # light green
     'Combo II + III': [111, 238, 161],          # sickly pale green
     'Combo III + II': [111, 238, 161],          # sickly pale green
+    'Pedestrian-Only Path': [166, 217, 106],    # light yellow-green (ped-only paths with no bike lane)
     'Class III (Sharrow)': [217, 95, 2],        # orange
     'Mixed Traffic': [150, 150, 150],           # gray
 }
@@ -286,6 +322,7 @@ width_map = {
     'Class II (Ped Bridge)': class_1_thickness * 0.43,
     'Combo II + III': class_1_thickness * 0.33,
     'Combo III + II': class_1_thickness * 0.33,
+    'Pedestrian-Only Path': class_1_thickness * 0.38,   #weight 2.5 sits between class II (2) and combo II + III (3.5)
     'Class III (Sharrow)': class_1_thickness * 0.26,
     'Mixed Traffic': class_1_thickness * 0.15
 }
@@ -352,7 +389,8 @@ name_codes, name_labels = pd.factorize(summary_edges['streetname'].fillna('').as
 sub_codes, sub_labels = pd.factorize(summary_edges['subclass'])
 
 def nan_to_none(series):
-    return [None if pd.isna(x) else round(float(x), 1) for x in series]
+    #null = can't travel that way: no edge that direction (NaN) or an impassable one (infinite weight)
+    return [None if pd.isna(x) or not math.isfinite(x) else round(float(x), 1) for x in series]
 
 #define legend items
 legend_items = [
@@ -360,13 +398,14 @@ legend_items = [
     ("#2d8421", "Combo I + III (Bike Boulevard)"),
     ("#2ca25f", "Combo I + II (Protected w/ Painted Sections)"),
     ("#00ee5f", "Class II (Painted / Ped Bridge)"),
+    ("#a6d96a", "Pedestrian-Only Path (no bike lane, shared with walkers)"),
     ("#6feea1", "Combo II + III (Painted w/ Sharrow Sections)"),
     ("#d95f02", "Class III (Sharrow)"),
     ("#969696", "Mixed Traffic (Class IV)"),
 ]
 
 export = {
-    'multipliers': [class_1_weight, class_2_weight, class_3_weight, class_4_weight],
+    'multipliers': [class_1_weight, class_2_weight, class_3_weight, class_4_weight, ped_weight],  #[4] = ped-only paths (impassable is exported as null weights, not here)
     'subs': [str(s) for s in sub_labels],
     'sub_colors': [subclass_palette.get(s, [100, 100, 100]) for s in sub_labels],
     'sub_widths': [float(width_map.get(s, 2)) for s in sub_labels],

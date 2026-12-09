@@ -60,7 +60,7 @@ def encode(export):
         uv(-2 * v - 1 if v < 0 else 2 * v)
 
     def tenths(w, i):
-        if w is None:
+        if w is None or w == math.inf:   #null or infinite (impassable) = can't travel that way
             return 0
         k = _js_round(w * 10)
         if k / 10 != w or k < 0:
@@ -170,7 +170,7 @@ def verify(export, raw):
             raise AssertionError(f'node ids differ at {i}')
         for col in ('wf', 'wr'):
             w = export[col][i]
-            if dec[col][i] != (math.inf if w is None else w):
+            if dec[col][i] != (math.inf if w is None else w):   #(an infinite w decodes as inf, so it compares equal)
                 raise AssertionError(f'{col} differs at {i}')
         if dec['name'][i] != export['name'][i] or dec['sub'][i] != export['sub'][i]:
             raise AssertionError(f'name/sub differs at {i}')

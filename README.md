@@ -14,6 +14,22 @@ python route_test.py --urbanblogs /path/to/UrbanBlogs [--gpkg path/to/LION.gpkg]
 `<UrbanBlogs>/src/bike_network/`: the packed network (`network.bin.gz`), its browser decoder, and the vector tiles the
 map draws the network from. Commit that directory in UrbanBlogs to publish it.
 
+## Weights
+
+Each directed edge weighs `length_ft × multiplier`. A segment with a bike lane (`BikeLane` not blank) uses its lane class
+multiplier in the lane's direction(s) and the plain-street multiplier (class IV) in any other direction it allows. A segment
+with **no** bike lane is checked in this order:
+
+| Condition | Multiplier |
+|---|---|
+| `NonPed == 'V'` (vehicle only, e.g. highways) | impassable: infinite weight, exported as null (can't travel) |
+| `TrafDir == 'P'` (pedestrian only) | `ped_weight` (2.5) |
+| otherwise | `class_4_weight` (8) |
+
+The exported `multipliers` are `[class I, class II, class III, class IV, ped]`. Pedestrian-only paths are their own map
+class (`Pedestrian-Only Path`, light green `#a6d96a`). Impassable segments are still drawn as Mixed Traffic, but the map
+page never snaps a pin onto them.
+
 ## What lives where
 
 | Here (Bike_Network_Expander) | UrbanBlogs |
