@@ -70,7 +70,7 @@ for seg_id, bike_dir_fix, note in bike_direction_fixes:
 
 #BIKE LANE CORRECTIONS: streets whose lane type is out of date or wrong in LION. blocks are listed in order along the street
 bike_lane_fixes = [
-    #(SegmentIDs, correct BikeLane code (' 1' = class I, see lane_class_multipliers; '' = no bike lane), correct BIKE_TRAFDIR, note)
+    #(SegmentIDs, correct BikeLane code (' 1' = class I, ' 8' = bike boulevard, see lane_class_multipliers; '' = no bike lane), correct BIKE_TRAFDIR, note)
     (['0036368', '0036263', '0036260', '0036258', '0036256', '0036250', '0036248', '0036246', '0036129', '0330495', '0330494', '0328552',
       '0036116', '0036114', '0036112', '0036110', '0036101', '0036098', '0035944'],
      ' 1', 'TF', '2 Av, E 59 St to E 42 St: protected the whole way, one-way southbound'),
@@ -85,6 +85,16 @@ bike_lane_fixes = [
     (['0250751', '0032982'], ' 1', 'TF', 'Broadway, E 23 St to E 21 St: protected, one-way southbound'),
     (['0032979', '0310026', '0310025', '0032827', '0032809'], ' 1', 'TW', 'Broadway, E 21 St to E 17 St: bike boulevard, two-way'),
     (['0145632', '0338418'], ' 1', 'TW', 'McGuinness Blvd west side, Freeman St to the Pulaski Bridge entrance: two-way protected, continuing the path from Green St (LION has a southbound sharrow)'),
+    #31 St timeline: part built Aug 2025, halted by a lawsuit (struck down Dec 2025), redesigned Apr 2026, built from May 2026, opened by Aug 2026.
+    #Newtown Av to 20 Av is planned for 2027: NOT built, leave it out until it is
+    (['0067399', '0067509', '0067534', '0067540', '0067650', '0067665', '0067667', '0067776', '0067791', '0067901', '0067903'],
+     ' 1', 'TW', '31 St (Astoria), Northern Blvd to Newtown Av: parking-protected lane each way'),
+    (['0067680'], ' 1', 'TW', '31 Av (Astoria), 23 St to Crescent St: two-way protected since Dec 2024'),
+    (['0067777', '0067779', '0067781', '0067896'], ' 8', 'TW', '31 Av, 31 St to 35 St: bike boulevard (shared lane eastbound, painted lane westbound)'),
+    (['0067991', '0067993', '0067995', '0067998', '0068117', '0068107', '0068111', '0068113', '0068115', '0068238',
+      '9001169', '9001170', '9001171', '9001172', '9001173', '9001174', '9001175', '9001176',
+      '9001177', '9001178', '9001179', '9001180', '9001181', '9001182', '9001183'],
+     ' 1', 'TW', '31 Av, Steinway St to 51 St: two-way protected, built Sep-Nov 2026'),
 ]
 #the Brooklyn Bridge walking path carries no bikes; the bike path runs beside it on the roadway ('BROOKLYN BRIDGE', class I).
 #0299126 is left out: despite its name it's the last bit of the SHARED path on Adams St, at Tillary St
