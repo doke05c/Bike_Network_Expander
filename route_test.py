@@ -86,7 +86,10 @@ for seg_id, bike_dir_fix, note in bike_direction_fixes:
 #--------------------------------------------------------------------------
 manual_disallowed_crossings = [
     #(LION node ID, street on one side, street on the other, note). at that node the two named streets won't connect
-    #to each other (each still connects to itself, so it keeps running straight through)
+    #to each other (each still connects to itself, so it keeps running straight through). for a street stacked on top of
+    #itself, give its name twice: its levels won't connect to each other there
+    ('9031609', 'HUDSON RIVER GREENWAY', 'PEDESTRIAN OVERPASS', 'W 138 St overpass to Riverbank State Park: passes over the greenway, no stairs or ramp down to it'),
+    ('9060413', 'WEST 134 STREET', 'WEST 134 STREET', 'upper W 134 St (Riverside Dr viaduct) and lower W 134 St (12 Av) are drawn on top of each other and share this dead end'),
 ]
 manual_allowed_crossings = [
     #(LION node ID, note). every segment at this node stays connected, even if the level check would split it
@@ -151,19 +154,19 @@ def plan_crossings(df):
                     key_lvl = lvl if lvl in big else big_street.get(r['street'], lvl)
                     keys[r['end']][r['row']] = f'{node}@{key_lvl}'
                 report.append({**pt, 'kind': 'blocked'})
-            else:
+            elif node not in manual:   #(a manual entry is reported below instead)
                 report.append({**pt, 'kind': 'allowed' if node in allowed else 'level_change'})
         for entry in manual.get(node, []):
             _, a, b = entry[0], entry[1].strip().upper(), entry[2].strip().upper()
             for _, r in g.iterrows():
                 if r['street'].upper() in (a, b):
-                    keys[r['end']][r['row']] = f"{keys[r['end']][r['row']]}|{r['street'].upper()}"
+                    keys[r['end']][r['row']] = f"{keys[r['end']][r['row']]}|{r['street'].upper() if a != b else r['eff']}"
             report.append({'node': node, 'x': float(g['x'].iloc[0]), 'y': float(g['y'].iloc[0]), 'kind': 'manual',
                            'levels': {'': sorted({a, b})}, 'note': entry[3] if len(entry) > 3 else ''})
 
     #for checking only (not changed): bridges/overpasses that cross another street at one shared node with BOTH coded
     #at the same level. most are real bridge landings, but a mislabelled crossing would hide in here
-    rest = p[~p['node'].isin(cand) & (p['lvl'] != '*')]
+    rest = p[~p['node'].isin(cand | set(manual)) & (p['lvl'] != '*')]
     one_lvl = rest.groupby('node')['lvl'].nunique()
     rest = rest[rest['node'].isin(one_lvl[one_lvl == 1].index)]
     for node, g in rest.groupby('node'):
@@ -177,6 +180,17 @@ def plan_crossings(df):
 
 node_from_key, node_to_key, crossing_report = plan_crossings(gdf)
 gdf['node_from_key'], gdf['node_to_key'] = node_from_key, node_to_key
+
+#level of each segment for the map page, as one letter (M = ground, see above). where a viaduct and the street under it are
+#drawn on exactly the same line, the page uses this to put a clicked point on the street, and offers the viaduct as a switch.
+#a segment that changes level counts as the level furthest from ground. '*' = made-up centerline of a divided street (generic/fake)
+def segment_level(seg_type, level_from, level_to):
+    ends = [str(l).strip() for l in (level_from, level_to) if str(l).strip() not in ('', '*', 'nan', 'None')]
+    if str(seg_type).strip() in ('G', 'F') or not ends:
+        return '*'
+    return max(ends, key=lambda l: abs(ord(l[0]) - ord('M')))[0]
+segment_levels = {str(sid).strip(): segment_level(t, a, b) for sid, t, a, b in
+                  zip(gdf['SegmentID'], gdf['SegmentTyp'], gdf['NodeLevelF'], gdf['NodeLevelT'])}
 for kind in ('blocked', 'manual', 'allowed', 'level_change', 'same_level_bridge'):
     print(f"crossings: {kind}: {sum(r['kind'] == kind for r in crossing_report)}")
 
@@ -537,6 +551,7 @@ export = {
     'sub_colors': [subclass_palette.get(s, [100, 100, 100]) for s in sub_labels],
     'sub_widths': [float(width_map.get(s, 2)) for s in sub_labels],
     'names': [str(s) for s in name_labels],
+    'level': ''.join(segment_levels.get(str(s).strip(), '*') for s in seg_ids),  #one letter per segment, same order as the columns below
     'nf': [int(x) for x in nf_idx],
     'nt': [int(x) for x in nt_idx],
     'wf': nan_to_none(w_fwd),
