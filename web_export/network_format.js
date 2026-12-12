@@ -11,7 +11,8 @@
 //
 // Layout (little-endian), after gunzip:
 //   "NYCN"  u8 version (=1)  u32 nSeg  u32 metaLen  meta JSON (utf-8: multipliers, subs, sub_colors, sub_widths, names, legend,
-//           level: one letter per segment, M = ground, later letters above it, earlier below, * = made-up centerline)
+//           level: one letter per segment, M = ground, later letters above it, earlier below, * = made-up centerline;
+//           boro: one digit per segment, 1 Manhattan, 2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island, 0 = outside the city)
 //   then one LEB128 varint stream, column by column, nSeg entries each:
 //     nf      zigzag(nf[i] - nf[i-1])
 //     nt      zigzag(nt[i] - nf[i])

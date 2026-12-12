@@ -253,6 +253,10 @@ def segment_level(seg_type, level_from, level_to):
     return max(ends, key=lambda l: abs(ord(l[0]) - ord('M')))[0]
 segment_levels = {str(sid).strip(): segment_level(t, a, b) for sid, t, a, b in
                   zip(gdf['SegmentID'], gdf['SegmentTyp'], gdf['NodeLevelF'], gdf['NodeLevelT'])}
+#borough of each segment, as one digit (1 Manhattan, 2 Bronx, 3 Brooklyn, 4 Queens, 5 Staten Island, 0 = outside the city), so the
+#page's address search can tell apart intersections that exist in more than one borough (Broadway & 42 St)
+segment_boros = {str(sid).strip(): str(int(l if pd.notna(l) else r if pd.notna(r) else 0))
+                 for sid, l, r in zip(gdf['SegmentID'], gdf['LBoro'], gdf['RBoro'])}
 for kind in ('blocked', 'manual', 'allowed', 'level_change', 'same_level_bridge'):
     print(f"crossings: {kind}: {sum(r['kind'] == kind for r in crossing_report)}")
 
@@ -620,6 +624,7 @@ export = {
     'sub_widths': [float(width_map.get(s, 2)) for s in sub_labels],
     'names': [str(s) for s in name_labels],
     'level': ''.join(segment_levels.get(str(s).strip(), '*') for s in seg_ids),  #one letter per segment, same order as the columns below
+    'boro': ''.join(segment_boros.get(str(s).strip(), '0') for s in seg_ids),  #one digit per segment, same order
     'nf': [int(x) for x in nf_idx],
     'nt': [int(x) for x in nt_idx],
     'wf': nan_to_none(w_fwd),

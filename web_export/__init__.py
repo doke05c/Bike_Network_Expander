@@ -35,7 +35,7 @@ Regenerate (in a Bike_Network_Expander checkout):
 
 then commit this directory in UrbanBlogs. manifest.json records which commit and GeoPackage produced it.
 
-The page reads these fields from network.bin.gz: multipliers, subs, sub_colors, sub_widths, names, legend, level, and the
+The page reads these fields from network.bin.gz: multipliers, subs, sub_colors, sub_widths, names, legend, level, boro, and the
 per-segment columns nf, nt, wf, wr, name, sub, coords. Renaming or removing one needs a matching page change.
 """
 
