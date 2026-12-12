@@ -57,9 +57,132 @@ print("Units:", gdf.crs.axis_info[0].unit_name)
 #ensure geometries are strictly single LineStrings (explode MultiLineStrings)
 gdf = gdf[gdf.geometry.type.isin(['LineString', 'MultiLineString'])].explode(index_parts=False)
 
-#restrict columns to only necessary 
+#BIKE DIRECTION CORRECTIONS: bike lanes whose direction is wrong in the LION data (the GeoPackage itself is not changed)
+bike_direction_fixes = [
+    #(SegmentID, correct BIKE_TRAFDIR: TW two-way / FT / TF, note)
+    ('0276791', 'TW', 'Williamsburg Bridge path, Suffolk St to Clinton St: LION has eastbound only, but there is a lane each way'),
+]
+for seg_id, bike_dir_fix, note in bike_direction_fixes:
+    match = gdf['SegmentID'].astype(str).str.strip() == seg_id
+    if not match.any():
+        print(f"WARNING: bike direction fix skipped, segment {seg_id} not in this GeoPackage ({note})")
+    gdf.loc[match, 'BIKE_TRAFDIR'] = bike_dir_fix
+
+#--------------------------------------------------------------------------
+#DISALLOWED CROSSINGS
+#segments only connect where they share a LION node (NodeIDFrom/NodeIDTo), never just because their lines overlap.
+#BUT LION also puts a shared node where one street passes OVER or UNDER another (a bridge over a greenway, a ped
+#overpass over a street, an underpass). it tells those apart with NodeLevelF/NodeLevelT: the level of the segment at
+#each end. M = ground, letters after M are above ground (Q, U, Y...), before M below (I, E...), * = generic/fake
+#segment with no level. so a crossing is only allowed when the segments meet at the SAME level.
+#
+#the disallowed list has 3 parts:
+#   1. automatic (level check): a node where 2+ levels each have a street passing through (2+ passable ends each).
+#      the node is split per level, so e.g. the Brooklyn Bridge path no longer connects to Pearl St below it.
+#      a generic '*' segment joins the level of a same-named street at that node, otherwise ground (M).
+#      a single end at a different level (W 155 St climbing onto its viaduct) is a level CHANGE, not a crossing: kept.
+#   2. manual_disallowed_crossings: false crossings the level data misses (both sides coded at the same level)
+#   3. manual_allowed_crossings: nodes the level check splits but that really are connected
+#--------------------------------------------------------------------------
+manual_disallowed_crossings = [
+    #(LION node ID, street on one side, street on the other, note). at that node the two named streets won't connect
+    #to each other (each still connects to itself, so it keeps running straight through)
+]
+manual_allowed_crossings = [
+    #(LION node ID, note). every segment at this node stays connected, even if the level check would split it
+]
+
+#looks like a bridge/overpass by name or roadway type (RW_TYPE 3 = bridge). 'BRIDGE STREET', 'BAINBRIDGE AVENUE' etc
+#are ordinary streets and don't count
+bridge_name = r'\b(?:BRIDGE|BRDG|BR)\b(?! (?:STREET|ST|PLAZA|PARK|ROAD|AVENUE|AVE|PLACE|PL|LANE|DRIVE)\b)|OVPS|OVERPASS|FOOTBRIDGE|VIADUCT|HIGH LINE'
+
+def plan_crossings(df):
+    """returns (from_key, to_key, report). keys are the node ids the graph uses: the LION node id, or 'node@level' /
+    'node|street' where a node is split. report = one record per listed crossing, with street names, for checking"""
+    df = df.reset_index(drop=True)   #explode() repeats index labels; work by position
+    n = len(df)
+    street = df['Street'].fillna('').astype(str).str.strip().values
+    passable = ((df['BikeLane'].fillna('').astype(str).str.strip() != '') |
+                (df['NonPed'].fillna('').astype(str).str.strip().str.upper() != 'V')).values
+    bridge = ((df['RW_TYPE'].astype(str).str.strip() == '3') |
+              pd.Series(street).str.contains(bridge_name, regex=True)).values
+    ends = pd.concat([
+        pd.DataFrame({'row': range(n), 'end': 0, 'node': df['NodeIDFrom'].values,
+                      'lvl': df['NodeLevelF'].fillna('*').astype(str).str.strip().values,
+                      'x': df['XFrom'].values, 'y': df['YFrom'].values}),
+        pd.DataFrame({'row': range(n), 'end': 1, 'node': df['NodeIDTo'].values,
+                      'lvl': df['NodeLevelT'].fillna('*').astype(str).str.strip().values,
+                      'x': df['XTo'].values, 'y': df['YTo'].values}),
+    ], ignore_index=True)
+    ends['street'] = street[ends['row']]
+    ends['passable'] = passable[ends['row']]
+    ends['bridge'] = bridge[ends['row']]
+    keys = [list(df['NodeIDFrom'].values), list(df['NodeIDTo'].values)]
+    report = []
+
+    p = ends[ends['passable']]
+    real = p[p['lvl'] != '*']
+    n_lvls = real.groupby('node')['lvl'].nunique()
+    cand = set(n_lvls[n_lvls > 1].index)
+    cand |= set(p.loc[p['lvl'] == '*', 'node']) & set(real.loc[real['lvl'] != 'M', 'node'])   #generic next to a bridge/tunnel
+    allowed = {str(a[0]) for a in manual_allowed_crossings}
+    manual = {}
+    for entry in manual_disallowed_crossings:
+        manual.setdefault(str(entry[0]), []).append(entry)
+    by_node = {node: g for node, g in ends[ends['node'].isin(cand | set(manual))].groupby('node')}
+
+    def streets_by_level(g):
+        return {lvl: sorted(set(gg['street'])) for lvl, gg in g[g['passable']].groupby('eff')}
+
+    for node, g in by_node.items():
+        g = g.copy()
+        #effective level: '*' joins a same-named street's level at this node, else ground
+        named = g[g['lvl'] != '*'].groupby('street')['lvl'].agg(lambda s: s.mode().iloc[0]).to_dict()
+        g['eff'] = [named.get(s, 'M') if l == '*' else l for l, s in zip(g['lvl'], g['street'])]
+        if node in cand:
+            counts = g[g['passable']].groupby('eff').size()
+            big = set(counts[counts >= 2].index)
+            pt = {'node': node, 'x': float(g['x'].iloc[0]), 'y': float(g['y'].iloc[0]), 'levels': streets_by_level(g)}
+            if len(big) >= 2 and node not in allowed:
+                #a real grade-separated crossing: split the node per level. a lone end at another level joins the
+                #same-named street's level if there is one, otherwise it stays on its own
+                big_street = {s: l for l in big for s in g.loc[g['eff'] == l, 'street']}
+                for (_, r), lvl in zip(g.iterrows(), g['eff']):
+                    key_lvl = lvl if lvl in big else big_street.get(r['street'], lvl)
+                    keys[r['end']][r['row']] = f'{node}@{key_lvl}'
+                report.append({**pt, 'kind': 'blocked'})
+            else:
+                report.append({**pt, 'kind': 'allowed' if node in allowed else 'level_change'})
+        for entry in manual.get(node, []):
+            _, a, b = entry[0], entry[1].strip().upper(), entry[2].strip().upper()
+            for _, r in g.iterrows():
+                if r['street'].upper() in (a, b):
+                    keys[r['end']][r['row']] = f"{keys[r['end']][r['row']]}|{r['street'].upper()}"
+            report.append({'node': node, 'x': float(g['x'].iloc[0]), 'y': float(g['y'].iloc[0]), 'kind': 'manual',
+                           'levels': {'': sorted({a, b})}, 'note': entry[3] if len(entry) > 3 else ''})
+
+    #for checking only (not changed): bridges/overpasses that cross another street at one shared node with BOTH coded
+    #at the same level. most are real bridge landings, but a mislabelled crossing would hide in here
+    rest = p[~p['node'].isin(cand) & (p['lvl'] != '*')]
+    one_lvl = rest.groupby('node')['lvl'].nunique()
+    rest = rest[rest['node'].isin(one_lvl[one_lvl == 1].index)]
+    for node, g in rest.groupby('node'):
+        if len(g) < 4 or g['bridge'].sum() < 2:
+            continue
+        other = g.loc[~g['bridge'], 'street'].value_counts()
+        if len(other) and other.max() >= 2:
+            report.append({'node': node, 'x': float(g['x'].iloc[0]), 'y': float(g['y'].iloc[0]), 'kind': 'same_level_bridge',
+                           'levels': {g['lvl'].iloc[0]: sorted(set(g['street']))}})
+    return keys[0], keys[1], report
+
+node_from_key, node_to_key, crossing_report = plan_crossings(gdf)
+gdf['node_from_key'], gdf['node_to_key'] = node_from_key, node_to_key
+for kind in ('blocked', 'manual', 'allowed', 'level_change', 'same_level_bridge'):
+    print(f"crossings: {kind}: {sum(r['kind'] == kind for r in crossing_report)}")
+
+#restrict columns to only necessary
 keep_cols = [
-    'Street', 'SegmentID', 'NodeIDFrom', 'NodeIDTo',
+    'Street', 'SegmentID', 'NodeIDFrom', 'NodeIDTo', 'node_from_key', 'node_to_key',
     'TrafDir', 'BikeLane', 'BIKE_TRAFDIR', 'NonPed',
     'POSTED_SPEED', 'Number_Travel_Lanes', 'StreetWidth_Min',
     'RW_TYPE', 'SegmentTyp', 'LBoro',
@@ -122,10 +245,13 @@ gdf.loc[gdf['road_mode'] == 'impassable', 'road_weight'] = impassable_weight   #
 print("Road modes (segments):", gdf['road_mode'].value_counts().to_dict())
 
 #make graph with NetworkX
-G = nx.DiGraph()
+#MultiDiGraph, not DiGraph: a DiGraph keeps only ONE segment per direction between two nodes, so where segments run side
+#by side (bike path next to its roadway) the last one read silently replaced the others. that cut the Williamsburg Bridge
+#path off at Clinton St
+G = nx.MultiDiGraph()
 
 for idx, row in gdf.iterrows():
-    u, v = row['NodeIDFrom'], row['NodeIDTo']
+    u, v = row['node_from_key'], row['node_to_key']   #LION node ids, split where a crossing is disallowed (see above)
     
     #accounting for directionality
 
@@ -423,4 +549,13 @@ export = {
 
 #write the map data (packed network + vector tiles) into the UrbanBlogs checkout. the page itself
 #(posts/nyc_directed_network.html) lives in UrbanBlogs and is edited there; this only replaces src/bike_network/
-export_web(export, urbanblogs_dir, source=os.path.basename(args.gpkg))
+out_dir = export_web(export, urbanblogs_dir, source=os.path.basename(args.gpkg))
+
+#TEST ONLY (crossing review): write every listed crossing as a point the map page draws, with the streets at each level
+import json
+xing_pts = gpd.GeoSeries(gpd.points_from_xy([r['x'] for r in crossing_report], [r['y'] for r in crossing_report]),
+                         crs=gdf.crs).to_crs(epsg=4326)
+with open(os.path.join(out_dir, 'crossings_test.json'), 'w', encoding='utf-8') as f:
+    json.dump([{'node': r['node'], 'kind': r['kind'], 'lon': round(pt.x, 6), 'lat': round(pt.y, 6),
+                'levels': r['levels'], 'note': r.get('note', '')} for r, pt in zip(crossing_report, xing_pts)], f)
+print(f"crossings: wrote {len(crossing_report)} review points to {os.path.join(out_dir, 'crossings_test.json')}")
