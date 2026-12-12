@@ -97,6 +97,12 @@ bike_lane_fixes = [
       '9001169', '9001170', '9001171', '9001172', '9001173', '9001174', '9001175', '9001176',
       '9001177', '9001178', '9001179', '9001180', '9001181', '9001182', '9001183'],
      ' 1', 'TW', '31 Av, Steinway St to 51 St: two-way protected, built Sep-Nov 2026'),
+    #Borinquen Pl runs straight into Grand St (Brooklyn). LION alternates class I and II block by block; checked against NYC bike route data, OSM and the 2024 aerial.
+    #many corners have a short shared stretch (turn lane or bus stop), which isn't counted against the block
+    (['0334641', '0256711'], ' 3', 'TF', 'Borinquen Pl, S 2 St to Rodney St, westbound side: sharrow in the right-turn lane, no bike lane (eastbound is protected)'),
+    (['0031100'], ' 1', 'TW', 'Borinquen Pl, Keap St to S 1 St: protected lane each way'),
+    (['0031123', '0031264', '0031404', '0044196', '0110462'], ' 1', 'TW', 'Grand St (Brooklyn), the blocks between Union Av and Waterbury St that LION has as class II: protected lane each way, like the blocks between them'),
+    (['0044353', '0044498'], ' 5', 'TW', 'Grand St, Catherine St to Vandervoort Av: only about half is protected, the rest is loading docks, driveways and shared lanes'),
 ]
 #the Brooklyn Bridge walking path carries no bikes; the bike path runs beside it on the roadway ('BROOKLYN BRIDGE', class I).
 #0299126 is left out: despite its name it's the last bit of the SHARED path on Adams St, at Tillary St
