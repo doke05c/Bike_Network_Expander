@@ -279,8 +279,8 @@ class_4_weight = 8.0 #class IV is just a label used for internal consistency her
                         #'8x harder' to move thru compared to class I
 ped_weight = 2.5 #pedestrian-only paths (TrafDir 'P') with NO bike lane marked. considered '2.5x harder' to move thru
                     #compared to class I. (ped paths that DO carry a bike lane keep their bike lane class weight)
-ferry_crossing_points = 6000.0 #Staten Island Ferry: riders aren't moving under their own power, so its length doesn't count. instead a
-                    #full crossing costs this many points either way, for the wait (about 7 min at 10 mph, 880 ft of class I a minute)
+ferry_crossing_points = 6000.0 #Staten Island Ferry: riders aren't moving under their own power, so its length doesn't count. instead
+                    #boarding it, from either side, costs this many points all at once, for the wait (about 7 min at 10 mph, 880 ft of class I a minute)
 impassable_weight = math.inf #vehicle-only segments (NonPed 'V', e.g. highways) with NO bike lane marked: can't be biked at all.
                                 #exported as null (can't travel that way) to the map
 
@@ -306,8 +306,17 @@ gdf['length_ft'] = gdf.geometry.length
 #bike and road weights are separate
 gdf['bike_mult'] = gdf['BikeLane'].map(lane_class_multipliers).fillna(class_4_weight)
 is_ferry = gdf['Street'].astype(str).str.strip() == 'STATEN ISLAND FERRY ROUTE'   #(still drawn as class I)
-gdf.loc[is_ferry, 'bike_mult'] = ferry_crossing_points / gdf.loc[is_ferry, 'length_ft'].sum()   #spread over the line, which is one single chain of segments
+gdf.loc[is_ferry, 'bike_mult'] = 0.0
 gdf['bike_weight'] = gdf['length_ft'] * gdf['bike_mult']
+gdf['bike_weight_rev'] = gdf['bike_weight']
+#the whole fare is on boarding: the first segment at each end, in the direction that leaves the dock. the rest of the line, and
+#getting off, is free. (the line is one chain of segments that only meets other bikeable streets at its two docks)
+ferry_ends = pd.concat([gdf.loc[is_ferry, 'node_from_key'], gdf.loc[is_ferry, 'node_to_key']]).value_counts()
+ferry_docks = set(ferry_ends[ferry_ends == 1].index)
+if is_ferry.any() and (len(ferry_docks) != 2 or ferry_ends.max() > 2):
+    print(f"WARNING: the Staten Island Ferry line is no longer one single chain (docks: {sorted(ferry_docks)}); check its crossing points")
+gdf.loc[is_ferry & gdf['node_from_key'].isin(ferry_docks), 'bike_weight'] = ferry_crossing_points
+gdf.loc[is_ferry & gdf['node_to_key'].isin(ferry_docks), 'bike_weight_rev'] = ferry_crossing_points
 
 #road (non bike lane) multiplier. segments WITH a bike lane keep the default street weight for any direction the lane
 #doesn't cover. segments with NO bike lane (BikeLane is blank) are checked, in this order:
@@ -356,7 +365,7 @@ for idx, row in gdf.iterrows():
 
     #direction 2: reverse (to -> from segments) 
     if bike_dir in ('TF', 'TW'):
-        G.add_edge(v, u, reversed=True, streetname=row.get('Street'), weight=row['bike_weight'], facility=row.get('BikeLane'), mode='bike_network', **base_attrs)
+        G.add_edge(v, u, reversed=True, streetname=row.get('Street'), weight=row['bike_weight_rev'], facility=row.get('BikeLane'), mode='bike_network', **base_attrs)
     elif road_dir in ('A', 'T', 'P'):
         G.add_edge(v, u, reversed=True, streetname=row.get('Street'), weight=row['road_weight'], facility=row['road_facility'], mode=row['road_mode'], **base_attrs)
 
