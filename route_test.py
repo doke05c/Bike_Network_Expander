@@ -84,6 +84,7 @@ bike_lane_fixes = [
      ' 1', 'TW', 'Ashland Pl, the whole street: two-way protected lane, continuing Navy St'),
     (['0250751', '0032982'], ' 1', 'TF', 'Broadway, E 23 St to E 21 St: protected, one-way southbound'),
     (['0032979', '0310026', '0310025', '0032827', '0032809'], ' 1', 'TW', 'Broadway, E 21 St to E 17 St: bike boulevard, two-way'),
+    (['0145632', '0338418'], ' 1', 'TW', 'McGuinness Blvd west side, Freeman St to the Pulaski Bridge entrance: two-way protected, continuing the path from Green St (LION has a southbound sharrow)'),
 ]
 #the Brooklyn Bridge walking path carries no bikes; the bike path runs beside it on the roadway ('BROOKLYN BRIDGE', class I).
 #0299126 is left out: despite its name it's the last bit of the SHARED path on Adams St, at Tillary St
@@ -91,6 +92,9 @@ shared_path_at_tillary = '0299126'
 is_bb_walk = ((gdf['Street'].astype(str).str.strip() == 'BROOKLYN BRIDGE PEDESTRIAN PATH') & (gdf['BikeLane'].fillna('').astype(str).str.strip() != '')
               & (gdf['SegmentID'].astype(str).str.strip() != shared_path_at_tillary))
 bike_lane_fixes.append((sorted(set(gdf.loc[is_bb_walk, 'SegmentID'].astype(str).str.strip())), '', '', 'Brooklyn Bridge walking path: no bike lane'))
+#same on the Pulaski Bridge: the westerly path is for walking only, bikes use the 'PULASKI BRIDGE BIKE PATH' beside it. LION has both as class I
+is_pulaski_walk = gdf['Street'].astype(str).str.strip() == 'PULASKI BRIDGE PEDESTRIAN PATH'
+bike_lane_fixes.append((sorted(set(gdf.loc[is_pulaski_walk, 'SegmentID'].astype(str).str.strip())), '', '', 'Pulaski Bridge walking path: no bike lane'))
 for seg_ids_fix, lane_fix, bike_dir_fix, note in bike_lane_fixes:
     ids = gdf['SegmentID'].astype(str).str.strip()
     missing = set(seg_ids_fix) - set(ids)
@@ -105,12 +109,28 @@ removed_segments = [
     (['0306127', '0306128', '0251893'], 'Hell Gate Bridge "path": a rail bridge, no way across for people'),
     (['0162756', '0162757', '0162734'], "Brooklyn Bridge at Adams St: made-up connectors (LION type F) from the roadways on both sides into the bridge's bike and walking paths"),
     (['0134813'], 'Brooklyn Bridge approach: made-up connector from the elevated bike path down to Cadman Plaza East'),
+    (['0277236', '0277239'], 'Manhattan College footbridge over Manhattan College Pkwy: not connected to the road, and nothing else is attached to it'),
+    (['0321448', '0321449', '0165125', '0165127', '0165182', '0165181'], 'Eagle St "through" the Pulaski Bridge ramp: made-up (LION type F), the street stops on each side'),
+    (['0235728', '0321454', '0321455', '0165174', '0165184', '0165185'], 'Dupont St "through" the Pulaski Bridge ramp: made-up (LION type F), the street stops on each side'),
+    (['0149912', '0158338'], 'Pulaski Bridge car off-ramp to McGuinness Blvd: cars only, bikes use the path beside it'),
 ]
 for seg_ids_gone, note in removed_segments:
     gone = gdf['SegmentID'].astype(str).str.strip().isin(seg_ids_gone)
     if gone.sum() < len(seg_ids_gone):
         print(f"WARNING: segment removal incomplete, not all of {seg_ids_gone} are in this GeoPackage ({note})")
     gdf = gdf[~gone]
+
+#NODE JOINS: places that meet in real life but have two separate LION nodes a few feet apart, so nothing connects there
+manual_node_joins = [
+    #(LION node ID to replace, LION node ID to use instead, note)
+    ('9055104', '9060319', 'Pulaski Bridge bike path entrance: meets the McGuinness Blvd path coming up from Freeman St (6 ft apart in LION)'),
+]
+for old_node, new_node, note in manual_node_joins:
+    nodes_here = set(gdf['NodeIDFrom']) | set(gdf['NodeIDTo'])
+    if old_node not in nodes_here or new_node not in nodes_here:
+        print(f"WARNING: node join skipped, {old_node} or {new_node} not in this GeoPackage ({note})")
+        continue
+    gdf[['NodeIDFrom', 'NodeIDTo']] = gdf[['NodeIDFrom', 'NodeIDTo']].replace(old_node, new_node)
 
 #--------------------------------------------------------------------------
 #DISALLOWED CROSSINGS
@@ -135,6 +155,16 @@ manual_disallowed_crossings = [
     #itself, give its name twice: its levels won't connect to each other there
     ('9031609', 'HUDSON RIVER GREENWAY', 'PEDESTRIAN OVERPASS', 'W 138 St overpass to Riverbank State Park: passes over the greenway, no stairs or ramp down to it'),
     ('9060413', 'WEST 134 STREET', 'WEST 134 STREET', 'upper W 134 St (Riverside Dr viaduct) and lower W 134 St (12 Av) are drawn on top of each other and share this dead end'),
+    #all checked against OpenStreetMap: one side is on a bridge or in a tunnel there, and the two share no point
+    ('9030338', 'COLLEGE POINT BOULEVARD', 'FLUSHING BRDG PED AND BIKE PATH', 'path is up on the bridge; get on at Prince St'),
+    ('9030339', 'COLLINS PLACE', 'FLUSHING BRDG PED AND BIKE PATH', 'same bridge, 200 ft further: still up above the street'),
+    ('9031102', 'EAST TREMONT AVENUE', 'HUTCHINSON RIVER GREENWAY', 'greenway passes under the avenue'),
+    ('9033793', 'NEREID AVENUE', 'BRONX RIVER GREENWAY', 'avenue is a bridge over the greenway'),
+    ('9068076', 'BRUCKNER BOULEVARD', 'CONCRETE PLANT PARK GREENWAY', 'greenway is in a tunnel under the boulevard'),
+    ('0084929', 'BARTOW AVENUE', 'HUTCHINSON RIVER GREENWAY', 'greenway is on a bridge over this roadway of Bartow Av'),
+    ('0092500', 'BARTOW AVENUE', 'HUTCHINSON RIVER GREENWAY', 'same bridge, over the other roadway'),
+    ('9056248', 'FURMAN STREET', 'SQUIBB PARK BRIDGE', 'footbridge over the street'),
+    ('9048269', 'EAST 161 STREET', 'MACOMBS DAM BRDG PEDESTRIAN PATH', 'walkway is above the street, only stairs nearby'),
 ]
 manual_segment_splits = [
     #(LION node ID, SegmentIDs, note). at that node these segments connect only to each other, not to anything else there
