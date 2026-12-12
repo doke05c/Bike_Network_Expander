@@ -68,6 +68,50 @@ for seg_id, bike_dir_fix, note in bike_direction_fixes:
         print(f"WARNING: bike direction fix skipped, segment {seg_id} not in this GeoPackage ({note})")
     gdf.loc[match, 'BIKE_TRAFDIR'] = bike_dir_fix
 
+#BIKE LANE CORRECTIONS: streets whose lane type is out of date or wrong in LION. blocks are listed in order along the street
+bike_lane_fixes = [
+    #(SegmentIDs, correct BikeLane code (' 1' = class I, see lane_class_multipliers; '' = no bike lane), correct BIKE_TRAFDIR, note)
+    (['0036368', '0036263', '0036260', '0036258', '0036256', '0036250', '0036248', '0036246', '0036129', '0330495', '0330494', '0328552',
+      '0036116', '0036114', '0036112', '0036110', '0036101', '0036098', '0035944'],
+     ' 1', 'TF', '2 Av, E 59 St to E 42 St: protected the whole way, one-way southbound'),
+    (['0024672', '0029952', '0029955', '0029960', '0196607', '0196608', '0030112', '0196451', '0196452', '0030126', '0249244', '0249245',
+      '0030212', '0030215', '0030217', '0030330', '0030339', '0030344', '0030347', '0030512'],
+     ' 1', 'TW', 'Flushing Av, Navy St to Williamsburg St W: two-way protected path (replaces the older painted lane beside it)'),
+    (['9005039', '9005040', '9005041', '0024671', '0162993', '0162992', '0162994', '0162966', '0162967', '0024635', '0122056', '0122057',
+      '0024641', '0127278', '0127279', '0115101', '0115102'],
+     ' 1', 'TW', 'Navy St, Sands St to Ashland Pl: two-way protected lane'),
+    (['0324111', '0324112', '0293298', '0293299', '0029903', '0257659', '0257660', '0028976', '0028960'],
+     ' 1', 'TW', 'Ashland Pl, the whole street: two-way protected lane, continuing Navy St'),
+    (['0250751', '0032982'], ' 1', 'TF', 'Broadway, E 23 St to E 21 St: protected, one-way southbound'),
+    (['0032979', '0310026', '0310025', '0032827', '0032809'], ' 1', 'TW', 'Broadway, E 21 St to E 17 St: bike boulevard, two-way'),
+]
+#the Brooklyn Bridge walking path carries no bikes; the bike path runs beside it on the roadway ('BROOKLYN BRIDGE', class I).
+#0299126 is left out: despite its name it's the last bit of the SHARED path on Adams St, at Tillary St
+shared_path_at_tillary = '0299126'
+is_bb_walk = ((gdf['Street'].astype(str).str.strip() == 'BROOKLYN BRIDGE PEDESTRIAN PATH') & (gdf['BikeLane'].fillna('').astype(str).str.strip() != '')
+              & (gdf['SegmentID'].astype(str).str.strip() != shared_path_at_tillary))
+bike_lane_fixes.append((sorted(set(gdf.loc[is_bb_walk, 'SegmentID'].astype(str).str.strip())), '', '', 'Brooklyn Bridge walking path: no bike lane'))
+for seg_ids_fix, lane_fix, bike_dir_fix, note in bike_lane_fixes:
+    ids = gdf['SegmentID'].astype(str).str.strip()
+    missing = set(seg_ids_fix) - set(ids)
+    if missing or not seg_ids_fix:
+        print(f"WARNING: bike lane fix incomplete, segments {sorted(missing)} not in this GeoPackage ({note})")
+    gdf.loc[ids.isin(seg_ids_fix), 'BikeLane'] = lane_fix
+    gdf.loc[ids.isin(seg_ids_fix), 'BIKE_TRAFDIR'] = bike_dir_fix
+
+#REMOVED SEGMENTS: lines that don't exist as a way through. taken out of the network and off the map
+removed_segments = [
+    #(SegmentIDs, note)
+    (['0306127', '0306128', '0251893'], 'Hell Gate Bridge "path": a rail bridge, no way across for people'),
+    (['0162756', '0162757', '0162734'], "Brooklyn Bridge at Adams St: made-up connectors (LION type F) from the roadways on both sides into the bridge's bike and walking paths"),
+    (['0134813'], 'Brooklyn Bridge approach: made-up connector from the elevated bike path down to Cadman Plaza East'),
+]
+for seg_ids_gone, note in removed_segments:
+    gone = gdf['SegmentID'].astype(str).str.strip().isin(seg_ids_gone)
+    if gone.sum() < len(seg_ids_gone):
+        print(f"WARNING: segment removal incomplete, not all of {seg_ids_gone} are in this GeoPackage ({note})")
+    gdf = gdf[~gone]
+
 #--------------------------------------------------------------------------
 #DISALLOWED CROSSINGS
 #segments only connect where they share a LION node (NodeIDFrom/NodeIDTo), never just because their lines overlap.
@@ -76,13 +120,14 @@ for seg_id, bike_dir_fix, note in bike_direction_fixes:
 #each end. M = ground, letters after M are above ground (Q, U, Y...), before M below (I, E...), * = generic/fake
 #segment with no level. so a crossing is only allowed when the segments meet at the SAME level.
 #
-#the disallowed list has 3 parts:
+#the disallowed list has 4 parts:
 #   1. automatic (level check): a node where 2+ levels each have a street passing through (2+ passable ends each).
 #      the node is split per level, so e.g. the Brooklyn Bridge path no longer connects to Pearl St below it.
 #      a generic '*' segment joins the level of a same-named street at that node, otherwise ground (M).
 #      a single end at a different level (W 155 St climbing onto its viaduct) is a level CHANGE, not a crossing: kept.
 #   2. manual_disallowed_crossings: false crossings the level data misses (both sides coded at the same level)
-#   3. manual_allowed_crossings: nodes the level check splits but that really are connected
+#   3. manual_segment_splits: the same, but by segment, for when both sides have the same street name and level
+#   4. manual_allowed_crossings: nodes the level check splits but that really are connected
 #--------------------------------------------------------------------------
 manual_disallowed_crossings = [
     #(LION node ID, street on one side, street on the other, note). at that node the two named streets won't connect
@@ -90,6 +135,11 @@ manual_disallowed_crossings = [
     #itself, give its name twice: its levels won't connect to each other there
     ('9031609', 'HUDSON RIVER GREENWAY', 'PEDESTRIAN OVERPASS', 'W 138 St overpass to Riverbank State Park: passes over the greenway, no stairs or ramp down to it'),
     ('9060413', 'WEST 134 STREET', 'WEST 134 STREET', 'upper W 134 St (Riverside Dr viaduct) and lower W 134 St (12 Av) are drawn on top of each other and share this dead end'),
+]
+manual_segment_splits = [
+    #(LION node ID, SegmentIDs, note). at that node these segments connect only to each other, not to anything else there
+    ('9031754', ('0239598', '0302458'), 'Manhattan Bridge bike path passes over Sands St: no way on or off here'),
+    ('9048242', ('0302458', '0345515'), 'Manhattan Bridge bike path passes over the foot of its own exit loop: bikes have to ride the loop to reach the street'),
 ]
 manual_allowed_crossings = [
     #(LION node ID, note). every segment at this node stays connected, even if the level check would split it
@@ -164,9 +214,21 @@ def plan_crossings(df):
             report.append({'node': node, 'x': float(g['x'].iloc[0]), 'y': float(g['y'].iloc[0]), 'kind': 'manual',
                            'levels': {'': sorted({a, b})}, 'note': entry[3] if len(entry) > 3 else ''})
 
+    seg_id = df['SegmentID'].astype(str).str.strip().values
+    for node, segs, note in manual_segment_splits:
+        g = ends[ends['node'] == node]
+        mine = g[[seg_id[r] in segs for r in g['row']]]
+        if len(mine) != len(segs):
+            print(f"WARNING: segment split at node {node} doesn't match this GeoPackage ({note})")
+            continue
+        for _, r in mine.iterrows():
+            keys[r['end']][r['row']] = f"{node}|{'+'.join(segs)}"
+        report.append({'node': node, 'x': float(g['x'].iloc[0]), 'y': float(g['y'].iloc[0]), 'kind': 'manual',
+                       'levels': {'': sorted(set(g['street']))}, 'note': note})
+
     #for checking only (not changed): bridges/overpasses that cross another street at one shared node with BOTH coded
     #at the same level. most are real bridge landings, but a mislabelled crossing would hide in here
-    rest = p[~p['node'].isin(cand | set(manual)) & (p['lvl'] != '*')]
+    rest = p[~p['node'].isin(cand | set(manual) | {e[0] for e in manual_segment_splits}) & (p['lvl'] != '*')]
     one_lvl = rest.groupby('node')['lvl'].nunique()
     rest = rest[rest['node'].isin(one_lvl[one_lvl == 1].index)]
     for node, g in rest.groupby('node'):
@@ -213,6 +275,8 @@ class_4_weight = 8.0 #class IV is just a label used for internal consistency her
                         #'8x harder' to move thru compared to class I
 ped_weight = 2.5 #pedestrian-only paths (TrafDir 'P') with NO bike lane marked. considered '2.5x harder' to move thru
                     #compared to class I. (ped paths that DO carry a bike lane keep their bike lane class weight)
+ferry_crossing_points = 6000.0 #Staten Island Ferry: riders aren't moving under their own power, so its length doesn't count. instead a
+                    #full crossing costs this many points either way, for the wait (about 7 min at 10 mph, 880 ft of class I a minute)
 impassable_weight = math.inf #vehicle-only segments (NonPed 'V', e.g. highways) with NO bike lane marked: can't be biked at all.
                                 #exported as null (can't travel that way) to the map
 
@@ -237,6 +301,8 @@ gdf['length_ft'] = gdf.geometry.length
 
 #bike and road weights are separate
 gdf['bike_mult'] = gdf['BikeLane'].map(lane_class_multipliers).fillna(class_4_weight)
+is_ferry = gdf['Street'].astype(str).str.strip() == 'STATEN ISLAND FERRY ROUTE'   #(still drawn as class I)
+gdf.loc[is_ferry, 'bike_mult'] = ferry_crossing_points / gdf.loc[is_ferry, 'length_ft'].sum()   #spread over the line, which is one single chain of segments
 gdf['bike_weight'] = gdf['length_ft'] * gdf['bike_mult']
 
 #road (non bike lane) multiplier. segments WITH a bike lane keep the default street weight for any direction the lane
@@ -378,8 +444,10 @@ edges_wgs84 = edges_gdf.to_crs(epsg=4326)
 bbox_edges = edges_wgs84.cx[-74.267937:-73.696085, 40.490691:40.920841].copy()
 
 #collapse two-way segments into 1 line per physical street for fast rendering
+#(stable sorts: ~1,900 LION SegmentIDs are listed twice, mostly one street under two names. always keep the first one listed,
+#instead of whichever an unstable sort happens to put first, so a small change doesn't reshuffle names all over the map)
 summary_edges = (
-    bbox_edges.sort_values('reversed')
+    bbox_edges.sort_values('reversed', kind='stable')
     .groupby('segment_id', as_index=False)
     .agg({
         'geometry': 'first',
@@ -506,7 +574,7 @@ arrows_df = pd.DataFrame(arrow_records)
 #--------------------------------------------------------------------------
 
 #draw thinner mixed-traffic streets underneath and thick protected lanes on top
-summary_edges = summary_edges.sort_values('width', ascending=True).reset_index(drop=True)
+summary_edges = summary_edges.sort_values('width', ascending=True, kind='stable').reset_index(drop=True)
 
 #---- graph data for the browser ----
 #every physical segment gets: node it starts at (NodeIDFrom), node it ends at (NodeIDTo), and the weight of travelling
