@@ -70,7 +70,9 @@ for seg_id, bike_dir_fix, note in bike_direction_fixes:
 
 #BIKE LANE CORRECTIONS: streets whose lane type is out of date or wrong in LION. blocks are listed in order along the street
 bike_lane_fixes = [
-    #(SegmentIDs, correct BikeLane code (' 1' = class I, ' 8' = bike boulevard, see lane_class_multipliers; '' = no bike lane), correct BIKE_TRAFDIR, note)
+    #(SegmentIDs, correct BikeLane code (' 1' = class I, ' 2' = class II, ' 8' = bike boulevard, see lane_class_multipliers; '' = no bike lane), correct BIKE_TRAFDIR, note)
+    (['0036560', '0036550', '0036414'], ' 1', 'TF', '2 Av, E 68 St to E 65 St: protected since Jun 2019, one-way southbound (3-8 pm the parking lane becomes a traffic lane)'),
+    (['0192293', '0192292'], ' 2', 'TF', '2 Av, E 60 St to E 59 St: three signalized crossings through Queensboro Bridge traffic, only the islands between them are protected'),
     (['0036368', '0036263', '0036260', '0036258', '0036256', '0036250', '0036248', '0036246', '0036129', '0330495', '0330494', '0328552',
       '0036116', '0036114', '0036112', '0036110', '0036101', '0036098', '0035944'],
      ' 1', 'TF', '2 Av, E 59 St to E 42 St: protected the whole way, one-way southbound'),
