@@ -72,6 +72,11 @@ for seg_id, bike_dir_fix, note in bike_direction_fixes:
 bike_lane_fixes = [
     #(SegmentIDs, correct BikeLane code (' 1' = class I, ' 2' = class II, ' 8' = bike boulevard, see lane_class_multipliers; '' = no bike lane), correct BIKE_TRAFDIR, note)
     (['0036560', '0036550', '0036414'], ' 1', 'TF', '2 Av, E 68 St to E 65 St: protected since Jun 2019, one-way southbound (3-8 pm the parking lane becomes a traffic lane)'),
+    #1 Av beside and above the tunnel (E 41 St to E 49 St): LION is behind NYC bike route data, which dates the rebuild to Oct 2024. the tunnel itself is right in LION (class I)
+    (['0035895', '0347796', '0347797', '0036104', '0036108', '0146121', '0146123', '0347857', '0347858', '0146122', '0147499'],
+     ' 1', 'FT', '1 Av, E 36 St to E 37 St, and on the street above the tunnel E 41-42, E 43-44 and E 46 to just past E 48 St: protected, one-way northbound'),
+    (['0036361'], ' 1', 'FT', '1 Av, E 55 St to E 56 St: protected since Dec 2016, one-way northbound (LION has a sharrow)'),
+    (['0147490', '0193764', '0147483'], ' 2', 'FT', '1 Av, just before E 41 St and E 42 St to about E 43 St, on the street above the tunnel: buffered lane at the curb, not protected'),
     (['0192293', '0192292'], ' 2', 'TF', '2 Av, E 60 St to E 59 St: three signalized crossings through Queensboro Bridge traffic, only the islands between them are protected'),
     (['0036368', '0036263', '0036260', '0036258', '0036256', '0036250', '0036248', '0036246', '0036129', '0330495', '0330494', '0328552',
       '0036116', '0036114', '0036112', '0036110', '0036101', '0036098', '0035944'],
