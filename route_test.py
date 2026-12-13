@@ -111,6 +111,12 @@ bike_lane_fixes = [
       '0067455', '0067457', '0067460', '0242333'],
      ' 1', 'TW', 'Vernon Blvd, 40 Av to Hallets Cove, the pieces LION has as class II or combo I + III: two-way protected (beside Rainey Park since Jun 2024)'),
     (['0068483'], ' 6', 'TW', 'Vernon Blvd / Main Av, the bend to Welling Ct: painted lane southbound, sharrow northbound (LION has sharrows both ways)'),
+    #Pike St, the mall south of Madison St: a one-way path on each side of it (2024 aerial, OpenStreetMap, NYC bike route data). LION only draws the
+    #southbound one (PIKE STREET GREENWAY). the northbound one goes on the northbound roadway, as in the NYC data: that meets Cherry St's class I
+    #connector at one end and the northbound lane north of Madison St at the other. making the greenway two-way instead would end it on the wrong side
+    (['9006496', '9006497', '9006498', '9006499', '9006500', '9008005', '9008006', '9008007', '9008008', '9008009', '9008010'],
+     ' 1', 'TF', 'Pike St, Cherry St to Madison St: the northbound path on the east side of the mall'),
+    (['0024149'], ' 1', 'TF', 'Pike St, Madison St to Henry St: northbound lane is protected'),
     (['0067680'], ' 1', 'TW', '31 Av (Astoria), 23 St to Crescent St: two-way protected since Dec 2024'),
     (['0067777', '0067779', '0067781', '0067896'], ' 8', 'TW', '31 Av, 31 St to 35 St: bike boulevard (shared lane eastbound, painted lane westbound)'),
     (['0067991', '0067993', '0067995', '0067998', '0068117', '0068107', '0068111', '0068113', '0068115', '0068238',
