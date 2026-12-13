@@ -96,6 +96,16 @@ bike_lane_fixes = [
     (['0037180', '0343074', '0343071', '0292107', '0292103', '0292102', '0292093', '0292092'],
      ' 1', 'TW', 'Terrace Dr (the 72 St crossing in Central Park), the pieces LION has as class II: car-free park drive, class I like the pieces between them'),
     (['0115271'], ' 1', 'TF', 'East Dr (Central Park), the one-way piece at Terrace Dr that LION has as class III: class I like the East Dr pieces beside it'),
+    #Vernon Blvd has a two-way protected lane on the west side and a northbound sharrow on the other. LION alternates class I, II and combos for that same layout;
+    #checked against NYC bike route data, OSM and the 2024 aerial. Borden Av to 46 Av (none, then sharrows) and along Queensbridge Park (sharrows) are right in LION
+    (['0036711', '0036713', '0036715', '0036722', '0036725', '0036738'],
+     ' 1', 'TW', 'Vernon Blvd, 46 Av to Queens Plaza South, the pieces LION has as combo I + III: two-way protected'),
+    (['0165801', '0165799', '0165800', '0183676', '0183675', '0221435', '0221434'],
+     ' 1', 'TW', 'Vernon Blvd under the Queensboro Bridge, Queens Plaza South to North: two-way lane at the curb (LION has the 2013 painted lane + sharrow)'),
+    (['9006833', '0323606', '0323605', '0323603', '0323602', '0129649', '0067196', '0067325', '0067335', '0359534', '0359533', '0067354',
+      '0067455', '0067457', '0067460', '0242333'],
+     ' 1', 'TW', 'Vernon Blvd, 40 Av to Hallets Cove, the pieces LION has as class II or combo I + III: two-way protected (beside Rainey Park since Jun 2024)'),
+    (['0068483'], ' 6', 'TW', 'Vernon Blvd / Main Av, the bend to Welling Ct: painted lane southbound, sharrow northbound (LION has sharrows both ways)'),
     (['0067680'], ' 1', 'TW', '31 Av (Astoria), 23 St to Crescent St: two-way protected since Dec 2024'),
     (['0067777', '0067779', '0067781', '0067896'], ' 8', 'TW', '31 Av, 31 St to 35 St: bike boulevard (shared lane eastbound, painted lane westbound)'),
     (['0067991', '0067993', '0067995', '0067998', '0068117', '0068107', '0068111', '0068113', '0068115', '0068238',
