@@ -86,11 +86,13 @@ bike_lane_fixes = [
      ' 1', 'TW', 'Ashland Pl, the whole street: two-way protected lane, continuing Navy St'),
     (['0250751', '0032982'], ' 1', 'TF', 'Broadway, E 23 St to E 21 St: protected, one-way southbound'),
     (['0032979', '0310026', '0310025', '0032827', '0032809'], ' 1', 'TW', 'Broadway, E 21 St to E 17 St: bike boulevard, two-way'),
+    (['0033016', '0330361', '0330362', '0033879', '0033881', '0033903', '0033905', '0033907'], ' 1', 'TW', 'Broadway, W 25 St to W 32 St: two-way for bikes since May 2023 (LION has southbound only)'),
     (['0145632', '0338418'], ' 1', 'TW', 'McGuinness Blvd west side, Freeman St to the Pulaski Bridge entrance: two-way protected, continuing the path from Green St (LION has a southbound sharrow)'),
     #31 St timeline: part built Aug 2025, halted by a lawsuit (struck down Dec 2025), redesigned Apr 2026, built from May 2026, opened by Aug 2026.
     #Newtown Av to 20 Av is planned for 2027: NOT built, leave it out until it is
     (['0067399', '0067509', '0067534', '0067540', '0067650', '0067665', '0067667', '0067776', '0067791', '0067901', '0067903'],
      ' 1', 'TW', '31 St (Astoria), Northern Blvd to Newtown Av: parking-protected lane each way'),
+    (['9009911', '0172581'], ' 1', 'TW', 'Queens Plaza North, between 23 St and Crescent St: two-way protected path since Oct 2010 (LION still has the older class III signed route)'),
     (['0067680'], ' 1', 'TW', '31 Av (Astoria), 23 St to Crescent St: two-way protected since Dec 2024'),
     (['0067777', '0067779', '0067781', '0067896'], ' 8', 'TW', '31 Av, 31 St to 35 St: bike boulevard (shared lane eastbound, painted lane westbound)'),
     (['0067991', '0067993', '0067995', '0067998', '0068117', '0068107', '0068111', '0068113', '0068115', '0068238',
