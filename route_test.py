@@ -635,7 +635,7 @@ arrows_df = pd.DataFrame(arrow_records)
 #--------------------------------------------------------------------------
 #INTERACTIVE WEIGHT-RADIUS MAP
 #replaces the old pydeck output. Exports the routing graph for the map page in UrbanBlogs
-#(posts/nyc_directed_network.html), so pins, snapping, and the weight-radius search all run in the browser with no server.
+#(posts/nyc_bike_expander.html), so pins, snapping, and the weight-radius search all run in the browser with no server.
 #web_export packs it into a compact binary and draws it as vector tiles; the page's HTML/JS lives in UrbanBlogs.
 #--------------------------------------------------------------------------
 
@@ -698,7 +698,7 @@ export = {
 }
 
 #write the map data (packed network + vector tiles) into the UrbanBlogs checkout. the page itself
-#(posts/nyc_directed_network.html) lives in UrbanBlogs and is edited there; this only replaces src/bike_network/
+#(posts/nyc_bike_expander.html) lives in UrbanBlogs and is edited there; this only replaces src/bike_network/
 out_dir = export_web(export, urbanblogs_dir, source=os.path.basename(args.gpkg))
 
 #TEST ONLY (crossing review): write every listed crossing as a point the map page draws, with the streets at each level

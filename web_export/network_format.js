@@ -1,4 +1,4 @@
-// Binary format for the NYC directed bike network (UrbanBlogs posts/nyc_directed_network.html).
+// Binary format for the NYC directed bike network (UrbanBlogs posts/nyc_bike_expander.html).
 //
 // The network used to be inlined in the page as a ~14 MB JS object literal (`const D = {...}`). Parsing that literal and
 // materializing ~180k little arrays cost several seconds of main-thread time and hundreds of MB of memory on phones.
