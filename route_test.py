@@ -411,6 +411,29 @@ gdf['road_weight'] = gdf['length_ft'] * gdf['road_mult']
 gdf.loc[gdf['road_mode'] == 'impassable', 'road_weight'] = impassable_weight   #(0 ft * inf would be NaN, not inf)
 print("Road modes (segments):", gdf['road_mode'].value_counts().to_dict())
 
+#BLANK SLATE: what each segment that has a bike lane would be without it, for the map page's "Ignore today's bike lanes" switch
+#(citywide gaps). one letter per segment, exported as 'blank':
+#   '.'      no bike lane today (or the ferry): nothing changes
+#   f r b    a street: mixed traffic (class IV), only the way(s) its traffic goes (TrafDir), so a contraflow lane is gone.
+#            forward (From -> To) / reverse / both
+#   F R B    a path shared with walkers (ped_weight), which the page may suggest building on: a pedestrian path (TrafDir 'P') that
+#            carries a lane, both ways; or a lane that is the only way through (NonPed 'V': bridge paths, the 1 Av tunnel), in the
+#            lane's own direction(s), so the crossing stays open
+#   x        can't be biked at all without its lane
+#the page works the weights out itself (its own length x multiplier), so the letters only carry what it can't tell: the directions
+def blank_letter(lane, traf_dir, non_ped, bike_dir, ferry):
+    if not lane or ferry:
+        return '.'
+    if non_ped == 'V':
+        return {'FT': 'F', 'TF': 'R', 'TW': 'B'}.get(bike_dir, 'x')
+    if traf_dir == 'P':
+        return 'B'
+    return {'W': 'f', 'A': 'r', 'T': 'b'}.get(traf_dir, 'x')
+segment_blank = {str(sid).strip(): blank_letter(lane, t, n, b, f) for sid, lane, t, n, b, f in
+                 zip(gdf['SegmentID'], ~no_bike_lane, traf_dir, non_ped,
+                     gdf['BIKE_TRAFDIR'].fillna('').astype(str).str.strip().str.upper(), is_ferry)}
+print("Blank slate letters (segments):", pd.Series(list(segment_blank.values())).value_counts().to_dict())
+
 #make graph with NetworkX
 #MultiDiGraph, not DiGraph: a DiGraph keeps only ONE segment per direction between two nodes, so where segments run side
 #by side (bike path next to its roadway) the last one read silently replaced the others. that cut the Williamsburg Bridge
@@ -708,6 +731,7 @@ export = {
     'names': [str(s) for s in name_labels],
     'level': ''.join(segment_levels.get(str(s).strip(), '*') for s in seg_ids),  #one letter per segment, same order as the columns below
     'boro': ''.join(segment_boros.get(str(s).strip(), '0') for s in seg_ids),  #one digit per segment, same order
+    'blank': ''.join(segment_blank.get(str(s).strip(), '.') for s in seg_ids),  #one letter per segment, same order: the segment without its bike lane (see BLANK SLATE above)
     'nf': [int(x) for x in nf_idx],
     'nt': [int(x) for x in nt_idx],
     'wf': nan_to_none(w_fwd),
