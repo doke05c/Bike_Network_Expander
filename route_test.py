@@ -129,6 +129,16 @@ bike_lane_fixes = [
     (['0031100'], ' 1', 'TW', 'Borinquen Pl, Keap St to S 1 St: protected lane each way'),
     (['0031123', '0031264', '0031404', '0044196', '0110462'], ' 1', 'TW', 'Grand St (Brooklyn), the blocks between Union Av and Waterbury St that LION has as class II: protected lane each way, like the blocks between them'),
     (['0044353', '0044498'], ' 5', 'TW', 'Grand St, Catherine St to Vandervoort Av: only about half is protected, the rest is loading docks, driveways and shared lanes'),
+    #DeKalb Av / Lafayette Av bus and bike project (NYC DOT, CB2/CB3 Sept 2026; construction from Nov 5 2026). design: nyc.gov/html/dot/downloads/pdf/dekalb-lafayette-cb3-sept2026.pdf,
+    #nyc.streetsblog.org/2026/10/06/desperately-needed-bus-and-bike-lanes-are-coming-to-brownstone-brooklyn. built stretches checked by riding them, Dec 2026.
+    #DeKalb west of Franklin Av (to Flatbush Av) and Lafayette east of Classon Av (to Broadway) are part of the project but NOT built yet: add them once they are
+    (['0030810', '0030819', '0030826', '0030837', '0031005', '0031016', '0031167', '0127572', '0127573', '0330014', '0330015',
+      '0265057', '0265058', '9000975', '9000976', '9000977', '0265067', '0265068', '9000979', '9000980', '9000981', '9000982',
+      '9003651', '9003652', '9003653', '9003654', '0265088', '0265089', '0128546', '0128547', '0128548', '0044531'],
+     ' 1', 'TF', 'DeKalb Av, Broadway to Franklin Av: parking-protected lane on the south curb, one-way westbound (built Nov-Dec 2026)'),
+    (['0028977', '0252690', '0252691', '0028985', '0028989', '0029084', '0029086', '0029092', '0029100', '0029184',
+      '0029188', '0029192', '0029198', '0029259', '0029263', '0030285', '0030468', '0324183', '0324184'],
+     ' 1', 'FT', 'Lafayette Av, Ashland Pl to Classon Av: protected lane on the north curb (barrier to Fulton St, parking after), one-way eastbound (built Nov-Dec 2026)'),
 ]
 #the Brooklyn Bridge walking path carries no bikes; the bike path runs beside it on the roadway ('BROOKLYN BRIDGE', class I).
 #0299126 is left out: despite its name it's the last bit of the SHARED path on Adams St, at Tillary St
